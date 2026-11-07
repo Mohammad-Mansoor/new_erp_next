@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt, get_datetime
+from frappe.utils import cint, flt, get_datetime
 from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import POSClosingEntry
 import erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry as pce
 from erpnext.accounts.doctype.pos_invoice_merge_log.pos_invoice_merge_log import (
@@ -134,3 +134,23 @@ class CustomPOSClosingEntry(POSClosingEntry):
 			self,
 			docname=f"POS Opening Entry/{self.pos_opening_entry}",
 		)
+
+	@frappe.whitelist()
+	def get_payment_reconciliation_details(self):
+		currency = frappe.get_cached_value("Company", self.company, "default_currency")
+		html = super().get_payment_reconciliation_details()
+
+		total_return = sum(
+			flt(d.grand_total)
+			for d in (self.pos_transactions or [])
+			if cint(d.get("is_return")) or flt(d.grand_total) < 0
+		)
+
+		return_row_html = f"""\t\t\t\t\t\t\t\t\t<tr>
+\t\t\t\t\t\t\t\t\t\t<td class="text-left font-bold">{_("Total Return")}</td>
+\t\t\t\t\t\t\t\t\t\t<td class='text-right'> {frappe.utils.fmt_money(total_return, currency=currency)}</td>
+\t\t\t\t\t\t\t\t\t</tr>
+\t\t\t\t\t\t\t</tbody>"""
+
+		return html.replace("\t\t\t\t\t\t\t</tbody>", return_row_html, 1)
+
