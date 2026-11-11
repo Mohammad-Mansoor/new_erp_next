@@ -207,12 +207,12 @@ override_whitelisted_methods = {
 
 # Request Events
 # ----------------
-# before_request = ["jahan_kodak.utils.before_request"]
+before_request = ["jahan_kodak.custom_sku.apply_patch"]
 # after_request = ["jahan_kodak.utils.after_request"]
 
 # Job Events
 # ----------
-# before_job = ["jahan_kodak.utils.before_job"]
+before_job = ["jahan_kodak.custom_sku.apply_patch"]
 # after_job = ["jahan_kodak.utils.after_job"]
 
 # User Data Protection

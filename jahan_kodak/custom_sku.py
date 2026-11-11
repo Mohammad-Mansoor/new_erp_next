@@ -46,9 +46,59 @@ def make_custom_variant_item_code(template_item_code, template_item_name, varian
     variant.item_code = sku
     variant.item_name = sku
 
-def apply_patch():
+def _patched_prepare_item_warehouse_map(self, item_warehouse_map, entry, group_by_key):
+    from frappe.utils import flt
+
+    qty_dict = item_warehouse_map[group_by_key]
+    for field in self.inventory_dimensions:
+        qty_dict[field] = entry.get(field)
+
+    if (
+        entry.voucher_type == "Stock Reconciliation"
+        and not entry.get("is_adjustment_entry")
+        and (not entry.batch_no or entry.serial_no or entry.serial_and_batch_bundle)
+        and len(group_by_key) == 3
+    ):
+        if entry.serial_no and entry.voucher_detail_no in self.stock_reco_voucher_wise_count:
+            qty_dict.opening_qty -= self.stock_reco_voucher_wise_count.get(entry.voucher_detail_no, 0)
+            qty_dict.bal_qty = 0.0
+            qty_diff = flt(entry.actual_qty)
+            value_diff = flt(entry.stock_value_difference)
+        else:
+            qty_diff = flt(entry.qty_after_transaction) - flt(qty_dict.bal_qty)
+            value_diff = flt(entry.stock_value) - flt(qty_dict.bal_val)
+    else:
+        qty_diff = flt(entry.actual_qty)
+        value_diff = flt(entry.stock_value_difference)
+
+    if entry.posting_date < self.from_date or entry.voucher_no in self.opening_vouchers.get(
+        entry.voucher_type, []
+    ):
+        qty_dict.opening_qty += qty_diff
+        qty_dict.opening_val += value_diff
+
+    elif entry.posting_date >= self.from_date and entry.posting_date <= self.to_date:
+        if flt(qty_diff, self.float_precision) >= 0:
+            qty_dict.in_qty += qty_diff
+        else:
+            qty_dict.out_qty += abs(qty_diff)
+
+        if flt(value_diff, self.float_precision) >= 0:
+            qty_dict.in_val += value_diff
+        else:
+            qty_dict.out_val += abs(value_diff)
+
+    qty_dict.val_rate = entry.valuation_rate
+    qty_dict.bal_qty += qty_diff
+    qty_dict.bal_val += value_diff
+
+
+def apply_patch(*args, **kwargs):
     import erpnext.controllers.item_variant
     import erpnext.stock.doctype.item.item
-    
+    from erpnext.stock.report.stock_balance.stock_balance import StockBalanceReport
+
     erpnext.controllers.item_variant.make_variant_item_code = make_custom_variant_item_code
     erpnext.stock.doctype.item.item.make_variant_item_code = make_custom_variant_item_code
+    StockBalanceReport.prepare_item_warehouse_map = _patched_prepare_item_warehouse_map
+
