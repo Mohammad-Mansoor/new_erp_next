@@ -258,11 +258,59 @@ before_job = ["jahan_kodak.custom_sku.apply_patch"]
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+JK_SYNC_DOCTYPES = [
+    "Branch Sync Config",
+    "Branch Sync Outbox",
+    "Branch Sync Inbox",
+    "Cloud Branch Master",
+    "Cloud Rename Log",
+    "Cloud Stock Sync Log",
+    "Customer Merge Log",
+    "Local Stock Sync Log",
+]
+
+JK_SYNC_CUSTOM_FIELDS = [
+    "Customer-customer_sync_id",
+    "User-branch_id",
+    "Warehouse-branch_id",
+    "POS Invoice-custom_pos_opening_entry",
+]
+
 fixtures = [
-    "Custom Field",
+    {
+        "dt": "Custom Field",
+        "filters": [
+            ["module", "!=", "Jahan Kodak Sync"],
+            ["dt", "not in", JK_SYNC_DOCTYPES],
+            ["name", "not in", JK_SYNC_CUSTOM_FIELDS],
+        ],
+        "or_filters": [
+            ["module", "=", "Jahan Kodak"],
+            ["is_system_generated", "=", 0],
+            [
+                "name",
+                "in",
+                [
+                    "Purchase Order-cargo_company",
+                    "Purchase Order-cargo_tracking_number",
+                    "Purchase Order-expected_arrival_date",
+                ],
+            ],
+        ],
+    },
     "Client Script",
     "Server Script",
-    "Property Setter",
+    {
+        "dt": "Property Setter",
+        "filters": [
+            ["module", "!=", "Jahan Kodak Sync"],
+            ["doc_type", "not in", JK_SYNC_DOCTYPES],
+        ],
+        "or_filters": [
+            ["module", "=", "Jahan Kodak"],
+            ["is_system_generated", "=", 0],
+        ],
+    },
     "Print Format",
     "Custom DocPerm",
     "Workflow",
