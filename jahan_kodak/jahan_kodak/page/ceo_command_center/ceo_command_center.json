@@ -1,0 +1,20 @@
+{
+ "creation": "2026-12-15 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "fa fa-line-chart",
+ "idx": 1,
+ "modified": "2026-12-15 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "ceo-command-center",
+ "owner": "Administrator",
+ "page_name": "ceo-command-center",
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "standard": "Yes",
+ "title": "CEO Command Center"
+}

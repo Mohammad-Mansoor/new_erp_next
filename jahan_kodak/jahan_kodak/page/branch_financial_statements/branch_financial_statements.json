@@ -1,0 +1,26 @@
+{
+ "creation": "2026-12-14 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "fa fa-balance-scale",
+ "idx": 1,
+ "modified": "2026-12-14 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "branch-financial-statements",
+ "owner": "Administrator",
+ "page_name": "branch-financial-statements",
+ "roles": [
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "standard": "Yes",
+ "title": "Branch Financial Statements"
+}

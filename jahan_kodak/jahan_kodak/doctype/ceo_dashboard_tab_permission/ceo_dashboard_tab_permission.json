@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "tab",
+  "assign_by",
+  "role",
+  "user",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "tab",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Dashboard Tab",
+   "options": "All Tabs\nExecutive Overview\nProfit, Loss & Expenses\nInventory & Warehouses\nBranch Sales & POS\nCash & Treasury\nProcurement & Workforce",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "Role",
+   "fieldname": "assign_by",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Assign By",
+   "options": "Role\nUser",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "depends_on": "eval:doc.assign_by=='Role'",
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Role",
+   "mandatory_depends_on": "eval:doc.assign_by=='Role'",
+   "options": "Role"
+  },
+  {
+   "columns": 2,
+   "depends_on": "eval:doc.assign_by=='User'",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "User",
+   "mandatory_depends_on": "eval:doc.assign_by=='User'",
+   "options": "User"
+  },
+  {
+   "columns": 1,
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-15 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "CEO Dashboard Tab Permission",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
