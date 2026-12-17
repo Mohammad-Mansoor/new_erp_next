@@ -24,14 +24,20 @@ app_license = "mit"
 # Includes in <head>
 # ------------------
 
-app_include_js = "/assets/jahan_kodak/js/pos_quick_return_v2.js"
+app_include_js = [
+	"/assets/jahan_kodak/js/pos_quick_return_v2.js",
+	"/assets/jahan_kodak/js/ceo_sidebar_link.js",
+]
+
+extend_bootinfo = "jahan_kodak.api.ceo_dashboard.permissions.extend_bootinfo"
 
 page_js = {
     "point-of-sale": [
         "public/js/pos_quick_return_v2.js",
         "public/js/pos_exchange_ui.js",
         "public/js/pos_single_key_workflow.js",
-        "public/js/pos_discount_toggle.js"
+        "public/js/pos_discount_toggle.js",
+        "public/js/pos_recent_order_cashier_filter.js"
     ]
 }
 
@@ -82,10 +88,31 @@ doc_events = {
 		"before_insert": "jahan_kodak.item_utils.auto_generate_barcode"
 	},
 	"POS Invoice": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_pos_invoice_branch",
 		"on_submit": "jahan_kodak.api.realtime_pos.auto_consolidate_pos_invoice"
 	},
+	"Sales Invoice": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_sales_invoice_branch"
+	},
 	"Purchase Receipt": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_warehouse_inferred_branch",
 		"on_submit": "jahan_kodak.purchase_receipt_utils.update_selling_rates"
+	},
+	"Purchase Invoice": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_warehouse_inferred_branch"
+	},
+	"Delivery Note": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_warehouse_inferred_branch"
+	},
+	"Stock Reconciliation": {
+		"before_validate": "jahan_kodak.branch_accounting.doc_events.set_warehouse_inferred_branch"
+	},
+	"CEO Dashboard Access": {
+		"on_update": "jahan_kodak.api.ceo_dashboard.permissions.clear_dashboard_boot_cache"
+	},
+	"Custom Role": {
+		"on_update": "jahan_kodak.api.ceo_dashboard.permissions.clear_dashboard_boot_cache",
+		"on_trash": "jahan_kodak.api.ceo_dashboard.permissions.clear_dashboard_boot_cache"
 	}
 }
 
@@ -94,7 +121,10 @@ doc_events = {
 
 # before_install = "jahan_kodak.install.before_install"
 # after_install = "jahan_kodak.install.after_install"
-after_migrate = "jahan_kodak.purchase_receipt_utils.setup_custom_fields"
+after_migrate = [
+	"jahan_kodak.purchase_receipt_utils.setup_custom_fields",
+	"jahan_kodak.branch_accounting.setup.setup_branch_accounting",
+]
 
 # Uninstallation
 # ------------
@@ -141,7 +171,9 @@ after_migrate = "jahan_kodak.purchase_receipt_utils.setup_custom_fields"
 # Override standard doctype classes
 
 override_doctype_class = {
-	"POS Closing Entry": "jahan_kodak.api.realtime_pos.CustomPOSClosingEntry"
+	"POS Closing Entry": "jahan_kodak.api.realtime_pos.CustomPOSClosingEntry",
+	"Stock Entry": "jahan_kodak.branch_accounting.overrides.BranchAwareStockEntry",
+	"Payment Entry": "jahan_kodak.branch_accounting.overrides.BranchAwarePaymentEntry",
 }
 
 # Document Events
@@ -186,7 +218,8 @@ override_doctype_class = {
 # ------------------------------
 
 override_whitelisted_methods = {
-	"erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry.get_pos_invoices": "jahan_kodak.api.realtime_pos.get_pos_invoices_for_closing"
+	"erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry.get_pos_invoices": "jahan_kodak.api.realtime_pos.get_pos_invoices_for_closing",
+	"erpnext.selling.page.point_of_sale.point_of_sale.get_past_order_list": "jahan_kodak.api.pos_recent_orders.get_past_order_list",
 }
 #
 # each overriding function accepts a `data` argument;

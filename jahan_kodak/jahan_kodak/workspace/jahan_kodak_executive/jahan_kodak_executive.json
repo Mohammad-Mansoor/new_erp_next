@@ -32,6 +32,26 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Business Dashboards",
+   "link_count": 0,
+   "link_to": "ceo-command-center",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Branch Financial Statements (P&L & Balance Sheet)",
+   "link_count": 0,
+   "link_to": "branch-financial-statements",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Branch Profitability",
    "link_count": 0,
    "link_to": "Branch Profitability",

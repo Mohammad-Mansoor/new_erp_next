@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "access_guide_html",
+  "tab_permissions"
+ ],
+ "fields": [
+  {
+   "fieldname": "access_guide_html",
+   "fieldtype": "HTML",
+   "label": "How Per-Tab Permissions Work",
+   "options": "<div style='padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:10px;font-size:12.5px;color:#334155;line-height:1.55;'><strong>Per-Tab Access Rules for CEO Command Center:</strong><ul style='margin:6px 0 0 18px;padding:0;'><li><strong>System Manager</strong> and <strong>Administrator</strong> always have access to <strong>All Tabs</strong>.</li><li>To grant another Role or User access: (1) Allow their Role on page <code>ceo-command-center</code> in <strong>Role Permission for Page and Report</strong>, and (2) add rows below specifying exactly which tab(s) they may see (for example, <em>CEO</em> &rarr; <em>All Tabs</em>, <em>Accounts Manager</em> &rarr; <em>Profit, Loss &amp; Expenses</em>, <em>Purchase User</em> &rarr; <em>Procurement &amp; Workforce</em>).</li><li>Any user who also has a <strong>User Permission (Allow = Branch)</strong> is automatically scoped to their permitted branch(es) across every tab.</li></ul></div>"
+  },
+  {
+   "fieldname": "tab_permissions",
+   "fieldtype": "Table",
+   "label": "Tab Access Rules",
+   "options": "CEO Dashboard Tab Permission"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-15 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "CEO Dashboard Access",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
