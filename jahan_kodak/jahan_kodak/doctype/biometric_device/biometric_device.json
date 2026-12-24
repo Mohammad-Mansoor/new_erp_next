@@ -1,0 +1,375 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:device_name",
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "device_name",
+  "device_model",
+  "serial_number",
+  "column_break_identity",
+  "branch",
+  "branch_id",
+  "enabled",
+  "lan_connection_section",
+  "ip_address",
+  "port",
+  "comm_key",
+  "force_udp",
+  "column_break_lan",
+  "socket_timeout_seconds",
+  "poll_interval_minutes",
+  "initial_sync_from_date",
+  "auto_sync_device_clock",
+  "attendance_rules_section",
+  "debounce_minutes",
+  "punch_direction_mode",
+  "pin_range_start",
+  "pin_range_end",
+  "column_break_geo",
+  "latitude",
+  "longitude",
+  "linked_shifts_section",
+  "linked_shifts",
+  "telemetry_section",
+  "connection_status",
+  "last_delivery_mode",
+  "firmware_version",
+  "device_user_count",
+  "device_log_count",
+  "device_log_capacity",
+  "column_break_telemetry",
+  "last_device_time",
+  "last_heartbeat_at",
+  "last_successful_pull_at",
+  "last_pulled_punch_time",
+  "last_sync_watermark",
+  "total_punches_ingested",
+  "last_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "device_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Device Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "ZKTeco K40",
+   "fieldname": "device_model",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Device Model",
+   "options": "ZKTeco K40\nOther ZKTeco",
+   "reqd": 1
+  },
+  {
+   "fieldname": "serial_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Serial Number",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "column_break_identity",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch",
+   "options": "Branch",
+   "reqd": 1
+  },
+  {
+   "description": "Must match Branch ID registered in Cloud Branch Master.",
+   "fieldname": "branch_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch ID",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "lan_connection_section",
+   "fieldtype": "Section Break",
+   "label": "LAN TCP 4370 Connection"
+  },
+  {
+   "description": "Strict IPv4/IPv6 address on the branch store LAN (e.g., 192.168.1.201).",
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "label": "IP Address",
+   "permlevel": 1,
+   "reqd": 1
+  },
+  {
+   "default": "4370",
+   "fieldname": "port",
+   "fieldtype": "Int",
+   "label": "Port",
+   "permlevel": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "Numeric Comm Key configured on the K40 (default 0).",
+   "fieldname": "comm_key",
+   "fieldtype": "Int",
+   "label": "Comm Key",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "description": "Enable only if this K40 firmware requires UDP instead of TCP on port 4370.",
+   "fieldname": "force_udp",
+   "fieldtype": "Check",
+   "label": "Force UDP",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_lan",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "30",
+   "fieldname": "socket_timeout_seconds",
+   "fieldtype": "Int",
+   "label": "Socket Timeout (Seconds)"
+  },
+  {
+   "default": "2",
+   "fieldname": "poll_interval_minutes",
+   "fieldtype": "Int",
+   "label": "Poll Interval (Minutes)"
+  },
+  {
+   "description": "Ignore punches older than this date on initial pull.",
+   "fieldname": "initial_sync_from_date",
+   "fieldtype": "Date",
+   "label": "Initial Sync From Date"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_sync_device_clock",
+   "fieldtype": "Check",
+   "label": "Auto-Sync Device Clock"
+  },
+  {
+   "fieldname": "attendance_rules_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance Processing Rules"
+  },
+  {
+   "description": "Optional override in minutes; leave 0 to use Attendance Sync Config default.",
+   "fieldname": "debounce_minutes",
+   "fieldtype": "Int",
+   "label": "Debounce Minutes Override"
+  },
+  {
+   "default": "Auto (Alternating Shift)",
+   "fieldname": "punch_direction_mode",
+   "fieldtype": "Select",
+   "label": "Punch Direction Mode",
+   "options": "Auto (Alternating Shift)\nMap Device Punch State\nForce IN\nForce OUT",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pin_range_start",
+   "fieldtype": "Int",
+   "label": "Branch PIN Range Start"
+  },
+  {
+   "fieldname": "pin_range_end",
+   "fieldtype": "Int",
+   "label": "Branch PIN Range End"
+  },
+  {
+   "fieldname": "column_break_geo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Used automatically if HR Settings.allow_geolocation_tracking is enabled.",
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7"
+  },
+  {
+   "description": "Used automatically if HR Settings.allow_geolocation_tracking is enabled.",
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7"
+  },
+  {
+   "fieldname": "linked_shifts_section",
+   "fieldtype": "Section Break",
+   "label": "Linked Shift Types (Cloud HQ Auto Attendance)"
+  },
+  {
+   "fieldname": "linked_shifts",
+   "fieldtype": "Table",
+   "label": "Linked Shifts",
+   "options": "Biometric Device Shift"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "telemetry_section",
+   "fieldtype": "Section Break",
+   "label": "Operational Telemetry"
+  },
+  {
+   "default": "Never Connected",
+   "fieldname": "connection_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Connection Status",
+   "options": "Never Connected\nOnline\nStale\nOffline",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_delivery_mode",
+   "fieldtype": "Data",
+   "label": "Last Delivery Mode",
+   "read_only": 1
+  },
+  {
+   "fieldname": "firmware_version",
+   "fieldtype": "Data",
+   "label": "Firmware Version",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "device_user_count",
+   "fieldtype": "Int",
+   "label": "Enrolled Users",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "device_log_count",
+   "fieldtype": "Int",
+   "label": "Device Log Count",
+   "read_only": 1
+  },
+  {
+   "default": "80000",
+   "fieldname": "device_log_capacity",
+   "fieldtype": "Int",
+   "label": "Device Log Capacity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_telemetry",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_device_time",
+   "fieldtype": "Datetime",
+   "label": "Last Device Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_heartbeat_at",
+   "fieldtype": "Datetime",
+   "label": "Last Heartbeat At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_successful_pull_at",
+   "fieldtype": "Datetime",
+   "label": "Last Successful Pull At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_pulled_punch_time",
+   "fieldtype": "Datetime",
+   "label": "Last Pulled Punch Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_watermark",
+   "fieldtype": "Datetime",
+   "label": "Last Sync Watermark",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "total_punches_ingested",
+   "fieldtype": "Int",
+   "label": "Total Punches Ingested",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:35:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Biometric Device",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "role": "Branch Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

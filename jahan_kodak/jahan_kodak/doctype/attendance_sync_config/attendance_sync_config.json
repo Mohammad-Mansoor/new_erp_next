@@ -1,0 +1,249 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "server_role",
+  "column_break_role",
+  "branch",
+  "branch_id",
+  "local_branch_transport_section",
+  "cloud_url",
+  "api_key",
+  "api_secret",
+  "column_break_transport",
+  "delivery_mode",
+  "fallback_to_outbox_on_direct_failure",
+  "enable_gzip_compression",
+  "batch_size",
+  "http_timeout_seconds",
+  "max_retry_attempts",
+  "watermark_interval_minutes",
+  "processing_and_safety_section",
+  "default_debounce_minutes",
+  "max_clock_skew_seconds",
+  "pull_safety_overlap_minutes",
+  "flash_capacity_warn_threshold",
+  "column_break_safety",
+  "stale_device_alert_minutes",
+  "auto_advance_shift_last_sync",
+  "hmac_replay_window_seconds",
+  "log_retention_days"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "description": "Master switch for biometric attendance polling, synchronization, and auto-attendance watermark advancement on this server.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable Attendance Sync"
+  },
+  {
+   "default": "Local Branch",
+   "fieldname": "server_role",
+   "fieldtype": "Select",
+   "label": "Server Role",
+   "options": "Cloud (HQ)\nLocal Branch",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_role",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.server_role=='Local Branch'",
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "mandatory_depends_on": "eval:doc.enabled && doc.server_role=='Local Branch'",
+   "options": "Branch"
+  },
+  {
+   "depends_on": "eval:doc.server_role=='Local Branch'",
+   "description": "Must match the exact Branch ID registered in Cloud HQ's Cloud Branch Master.",
+   "fieldname": "branch_id",
+   "fieldtype": "Data",
+   "label": "Branch ID (Cloud Branch Master)",
+   "mandatory_depends_on": "eval:doc.enabled && doc.server_role=='Local Branch'"
+  },
+  {
+   "depends_on": "eval:doc.server_role=='Local Branch'",
+   "fieldname": "local_branch_transport_section",
+   "fieldtype": "Section Break",
+   "label": "Local Branch to Cloud Transport"
+  },
+  {
+   "description": "Base HTTPS URL of Cloud HQ ERPNext (e.g., https://erp.jahankodak.com).",
+   "fieldname": "cloud_url",
+   "fieldtype": "Data",
+   "label": "Cloud URL",
+   "mandatory_depends_on": "eval:doc.enabled && doc.server_role=='Local Branch'"
+  },
+  {
+   "description": "Must match API Key registered in Cloud Branch Master on Cloud HQ.",
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "label": "API Key",
+   "mandatory_depends_on": "eval:doc.enabled && doc.server_role=='Local Branch'",
+   "permlevel": 1
+  },
+  {
+   "description": "Must match API Secret registered in Cloud Branch Master on Cloud HQ.",
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "label": "API Secret",
+   "mandatory_depends_on": "eval:doc.enabled && doc.server_role=='Local Branch'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_transport",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Local Queue -> Sync to Cloud (Async Outbox)",
+   "description": "Switchable anytime without downtime or duplicate check-ins.",
+   "fieldname": "delivery_mode",
+   "fieldtype": "Select",
+   "label": "Delivery Mode",
+   "options": "Direct to Cloud (Immediate Push)\nLocal Queue -> Sync to Cloud (Async Outbox)"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.delivery_mode=='Direct to Cloud (Immediate Push)'",
+   "description": "If Direct Push fails due to internet outage or Cloud timeout, automatically spill failed punches into Attendance Sync Outbox for background recovery.",
+   "fieldname": "fallback_to_outbox_on_direct_failure",
+   "fieldtype": "Check",
+   "label": "Fallback to Outbox on Direct Push Failure"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_gzip_compression",
+   "fieldtype": "Check",
+   "label": "Enable Gzip Compression"
+  },
+  {
+   "default": "100",
+   "description": "Maximum punches per HTTP batch (1 to 250).",
+   "fieldname": "batch_size",
+   "fieldtype": "Int",
+   "label": "Batch Size"
+  },
+  {
+   "default": "30",
+   "description": "HTTP timeout in seconds (5 to 120).",
+   "fieldname": "http_timeout_seconds",
+   "fieldtype": "Int",
+   "label": "HTTP Timeout (Seconds)"
+  },
+  {
+   "default": "10",
+   "description": "Maximum retry attempts before escalating permanent/repeatedly failing rows to Dead Letter.",
+   "fieldname": "max_retry_attempts",
+   "fieldtype": "Int",
+   "label": "Max Retry Attempts"
+  },
+  {
+   "default": "5",
+   "description": "Minimum interval between routine zero-punch device watermark reports to Cloud HQ.",
+   "fieldname": "watermark_interval_minutes",
+   "fieldtype": "Int",
+   "label": "Watermark Report Interval (Minutes)"
+  },
+  {
+   "fieldname": "processing_and_safety_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance Processing & Safety"
+  },
+  {
+   "default": "5",
+   "description": "Suppresses accidental rapid double-taps within this many minutes (can be overridden per Biometric Device).",
+   "fieldname": "default_debounce_minutes",
+   "fieldtype": "Int",
+   "label": "Default Debounce Window (Minutes)"
+  },
+  {
+   "default": "60",
+   "description": "Auto-sync ZKTeco K40 clock when drift exceeds this threshold in seconds.",
+   "fieldname": "max_clock_skew_seconds",
+   "fieldtype": "Int",
+   "label": "Max Device Clock Skew (Seconds)"
+  },
+  {
+   "default": "10",
+   "description": "Safety overlap window when pulling incremental punches from ZKTeco K40.",
+   "fieldname": "pull_safety_overlap_minutes",
+   "fieldtype": "Int",
+   "label": "Pull Safety Overlap (Minutes)"
+  },
+  {
+   "default": "64000",
+   "description": "Alert when K40 stored attendance records reach this count (~80% of 80,000).",
+   "fieldname": "flash_capacity_warn_threshold",
+   "fieldtype": "Int",
+   "label": "Device Flash Warning Threshold"
+  },
+  {
+   "fieldname": "column_break_safety",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "120",
+   "description": "Mark device as Stale/Offline and alert HR/IT if no heartbeat is received within this many minutes.",
+   "fieldname": "stale_device_alert_minutes",
+   "fieldtype": "Int",
+   "label": "Stale Device Alert Threshold (Minutes)"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.server_role=='Cloud (HQ)'",
+   "description": "Automatically advance Shift Type.last_sync_of_checkin on Cloud HQ from the minimum confirmed sync watermark of linked devices.",
+   "fieldname": "auto_advance_shift_last_sync",
+   "fieldtype": "Check",
+   "label": "Auto-Advance Shift Last Sync of Checkin"
+  },
+  {
+   "default": "300",
+   "description": "Allowed clock skew / replay protection window in seconds for HMAC-SHA256 requests (30 to 3600).",
+   "fieldname": "hmac_replay_window_seconds",
+   "fieldtype": "Int",
+   "label": "HMAC Replay Window (Seconds)"
+  },
+  {
+   "default": "90",
+   "description": "Days to retain old Attendance Sync Run Log entries and pruned synced payload blobs.",
+   "fieldname": "log_retention_days",
+   "fieldtype": "Int",
+   "label": "Log Retention (Days)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-22 22:35:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Attendance Sync Config",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

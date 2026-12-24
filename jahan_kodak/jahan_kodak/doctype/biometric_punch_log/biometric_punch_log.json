@@ -1,0 +1,291 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:punch_uid",
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "punch_uid",
+  "device",
+  "device_serial_number",
+  "branch",
+  "branch_id",
+  "column_break_evidence",
+  "device_user_id",
+  "punch_time",
+  "punch_state_code",
+  "verify_type_code",
+  "source_channel",
+  "processing_section",
+  "status",
+  "last_outcome_code",
+  "employee",
+  "employee_checkin",
+  "log_type",
+  "column_break_delivery",
+  "cloud_status",
+  "cloud_employee_checkin",
+  "direct_retry_count",
+  "last_direct_attempt_at",
+  "next_direct_retry_at",
+  "error_message",
+  "audit_section",
+  "reprocess_count",
+  "last_reprocessed_by",
+  "last_reprocessed_at",
+  "raw_payload",
+  "processing_history"
+ ],
+ "fields": [
+  {
+   "fieldname": "punch_uid",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Punch UID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Biometric Device",
+   "options": "Biometric Device",
+   "read_only": 1
+  },
+  {
+   "fieldname": "device_serial_number",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Device Serial Number",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch",
+   "options": "Branch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "branch_id",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Branch ID",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_evidence",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "device_user_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Device User ID (PIN)",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "punch_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Original Punch Time",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "punch_state_code",
+   "fieldtype": "Int",
+   "label": "Punch State Code",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "verify_type_code",
+   "fieldtype": "Int",
+   "label": "Verify Type Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_channel",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Source Channel",
+   "options": "LAN Pull\nDirect Push\nBranch Sync\nUSB Import",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "processing_section",
+   "fieldtype": "Section Break",
+   "label": "Processing & Sync Status"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nDirect Pushing\nQueued for Cloud\nSynced to Cloud\nDirect Push Failed\nProcessed\nDuplicate Suppressed\nUnmapped Employee\nInactive Employee\nError",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_outcome_code",
+   "fieldtype": "Data",
+   "label": "Last Outcome Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "employee_checkin",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee Checkin",
+   "options": "Employee Checkin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "log_type",
+   "fieldtype": "Select",
+   "label": "Log Type",
+   "options": "\nIN\nOUT",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_delivery",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cloud_status",
+   "fieldtype": "Data",
+   "label": "Cloud Processing Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cloud_employee_checkin",
+   "fieldtype": "Data",
+   "label": "Cloud Employee Checkin",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "direct_retry_count",
+   "fieldtype": "Int",
+   "label": "Direct Retry Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_direct_attempt_at",
+   "fieldtype": "Datetime",
+   "label": "Last Direct Attempt At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_direct_retry_at",
+   "fieldtype": "Datetime",
+   "label": "Next Direct Retry At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error Message",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "audit_section",
+   "fieldtype": "Section Break",
+   "label": "Audit Trail & Immutable Evidence"
+  },
+  {
+   "default": "0",
+   "fieldname": "reprocess_count",
+   "fieldtype": "Int",
+   "label": "Reprocess Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_reprocessed_by",
+   "fieldtype": "Link",
+   "label": "Last Reprocessed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_reprocessed_at",
+   "fieldtype": "Datetime",
+   "label": "Last Reprocessed At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "raw_payload",
+   "fieldtype": "Long Text",
+   "label": "Original Raw Payload (Immutable)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "processing_history",
+   "fieldtype": "Long Text",
+   "label": "Processing History (Append-Only JSON)",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:35:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Biometric Punch Log",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User"
+  },
+  {
+   "read": 1,
+   "role": "Branch Manager"
+  }
+ ],
+ "sort_field": "punch_time",
+ "sort_order": "DESC",
+ "states": []
+}
