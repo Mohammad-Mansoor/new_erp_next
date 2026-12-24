@@ -1,0 +1,162 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "run_type",
+  "server_role",
+  "branch_id",
+  "device",
+  "column_break_outcome",
+  "status",
+  "started_at",
+  "duration_ms",
+  "counters_section",
+  "records_fetched",
+  "records_new",
+  "column_break_counts",
+  "records_synced",
+  "records_failed",
+  "details_section",
+  "message"
+ ],
+ "fields": [
+  {
+   "fieldname": "run_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Run Type",
+   "options": "K40 LAN Pull\nDirect Push\nDirect Retry\nOutbox Batch Push\nCloud Batch Receive\nCloud Inbox Process\nWatermark Sync\nShift Watermark Advance\nUSB Import\nLog Retention",
+   "reqd": 1
+  },
+  {
+   "fieldname": "server_role",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Server Role",
+   "options": "Cloud (HQ)\nLocal Branch",
+   "reqd": 1
+  },
+  {
+   "fieldname": "branch_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch ID"
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Biometric Device",
+   "options": "Biometric Device"
+  },
+  {
+   "fieldname": "column_break_outcome",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Success",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Success\nPartial\nFailed",
+   "reqd": 1
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Started At",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "duration_ms",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Duration (ms)"
+  },
+  {
+   "fieldname": "counters_section",
+   "fieldtype": "Section Break",
+   "label": "Run Counters"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_fetched",
+   "fieldtype": "Int",
+   "label": "Records Fetched"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_new",
+   "fieldtype": "Int",
+   "label": "Records New"
+  },
+  {
+   "fieldname": "column_break_counts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_synced",
+   "fieldtype": "Int",
+   "label": "Records Synced"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_failed",
+   "fieldtype": "Int",
+   "label": "Records Failed"
+  },
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": "Details"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Attendance Sync Run Log",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager"
+  },
+  {
+   "read": 1,
+   "role": "Branch Manager"
+  }
+ ],
+ "sort_field": "started_at",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,232 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:event_id",
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_id",
+  "branch_id",
+  "branch",
+  "device_serial_number",
+  "device",
+  "delivery_mode",
+  "punch_time",
+  "column_break_status",
+  "status",
+  "punch_log",
+  "punch_outcome",
+  "employee_checkin",
+  "received_at",
+  "processed_at",
+  "retry_and_lease_section",
+  "retry_count",
+  "next_retry_at",
+  "column_break_lease",
+  "locked_by",
+  "claim_token",
+  "lease_expires_at",
+  "error_and_payload_section",
+  "last_error",
+  "payload_hash",
+  "payload_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Event ID (Punch UID)",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "branch_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Branch",
+   "options": "Branch"
+  },
+  {
+   "fieldname": "device_serial_number",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Device Serial Number",
+   "reqd": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Biometric Device",
+   "options": "Biometric Device"
+  },
+  {
+   "default": "Local Queue Sync",
+   "fieldname": "delivery_mode",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Delivery Mode",
+   "options": "Direct to Cloud\nLocal Queue Sync",
+   "reqd": 1
+  },
+  {
+   "fieldname": "punch_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Punch Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Received",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Received\nProcessing\nProcessed\nRetry\nFailed\nDead Letter",
+   "reqd": 1
+  },
+  {
+   "fieldname": "punch_log",
+   "fieldtype": "Link",
+   "label": "Biometric Punch Log",
+   "options": "Biometric Punch Log",
+   "read_only": 1
+  },
+  {
+   "fieldname": "punch_outcome",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Punch Outcome",
+   "read_only": 1
+  },
+  {
+   "fieldname": "employee_checkin",
+   "fieldtype": "Link",
+   "label": "Employee Checkin",
+   "options": "Employee Checkin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "label": "Received At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "processed_at",
+   "fieldtype": "Datetime",
+   "label": "Processed At",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "retry_and_lease_section",
+   "fieldtype": "Section Break",
+   "label": "Retry & Lease Control"
+  },
+  {
+   "default": "0",
+   "fieldname": "retry_count",
+   "fieldtype": "Int",
+   "label": "Retry Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_retry_at",
+   "fieldtype": "Datetime",
+   "label": "Next Retry At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_lease",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "locked_by",
+   "fieldtype": "Data",
+   "label": "Locked By Worker",
+   "read_only": 1
+  },
+  {
+   "fieldname": "claim_token",
+   "fieldtype": "Data",
+   "label": "Claim Token",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lease_expires_at",
+   "fieldtype": "Datetime",
+   "label": "Lease Expires At",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "error_and_payload_section",
+   "fieldtype": "Section Break",
+   "label": "Error & Payload"
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_hash",
+   "fieldtype": "Data",
+   "label": "Payload SHA-256",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "payload_json",
+   "fieldtype": "Long Text",
+   "label": "Payload JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Attendance Sync Inbox",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager"
+  }
+ ],
+ "sort_field": "received_at",
+ "sort_order": "DESC",
+ "states": []
+}

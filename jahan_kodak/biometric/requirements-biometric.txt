@@ -1,0 +1,37 @@
+# Controlled Local Branch biometric transport dependency (ZKTeco LAN TCP/UDP).
+#
+# Deployment scope:
+#   - Install ONLY on Local Branch bench environments that poll LAN biometric terminals.
+#   - Do NOT install on Cloud (HQ) servers (PyZKDeviceAdapter imports `zk` lazily).
+#   - Kept intentionally outside `pyproject.toml` so `bench setup requirements` /
+#     `bench update` never auto-installs `pyzk` or pulls transitive dependencies.
+#
+# Controlled installation command (online branch with PyPI access):
+#   ./env/bin/pip install --no-deps --no-build-isolation --require-hashes \
+#       -r apps/jahan_kodak/jahan_kodak/biometric/requirements-biometric.txt
+#
+# Offline / air-gapped branch installation (using pre-cached verified tarball):
+#   ./env/bin/pip install --no-deps --no-build-isolation --require-hashes \
+#       --no-index --find-links /path/to/biometric_wheelhouse \
+#       -r apps/jahan_kodak/jahan_kodak/biometric/requirements-biometric.txt
+#
+# Why --no-deps and --no-build-isolation are intentional:
+#   1. `pyzk==0.9` declares `Requires: future` in its PyPI metadata, but direct
+#      source inspection of all 7 modules in `site-packages/zk/` confirmed zero
+#      runtime imports of `future`, `past`, or `builtins`. Installing with
+#      `--no-deps` prevents pulling the unmaintained Python 2/3 `future` shim
+#      and prevents pip from upgrading or altering existing Frappe/ERPNext/HRMS
+#      packages.
+#   2. `pyzk==0.9` is published as a source distribution (.tar.gz) only; passing
+#      `--no-build-isolation` reuses the bench's existing `setuptools` without
+#      network downloads during build.
+#   3. Known benign warning: running `pip check` on a Local Branch bench will
+#      report `pyzk 0.9 requires future, which is not installed.` This warning
+#      is intentional and harmless at runtime.
+#
+# Hardware status disclaimer:
+#   Physical ZKTeco K70 compatibility with `pyzk==0.9` remains UNVERIFIED until
+#   field hardware validation is performed.
+
+pyzk==0.9 \
+    --hash=sha256:9dcf0d40e0473c752d04d0af389fdd71ce85a0a9609bb8aca562be9171248170
