@@ -416,7 +416,7 @@ class BiometricDeviceAdapter(ABC):
 		"""Close the device session safely (idempotent if already closed)."""
 
 	@abstractmethod
-	def get_identity(self) -> DeviceIdentity:
+	def get_identity(self, *, include_metadata: bool = True) -> DeviceIdentity:
 		"""Return device serial number and optional firmware/platform info."""
 
 	@abstractmethod
@@ -428,7 +428,7 @@ class BiometricDeviceAdapter(ABC):
 		"""Return current device wall-clock time as an aware datetime in ``device_timezone``."""
 
 	@abstractmethod
-	def get_attendance_records(self) -> list[RawPunchRecord]:
+	def get_attendance_records(self, *, expected_records: int | None = None) -> list[RawPunchRecord]:
 		"""Retrieve attendance logs from the device without deleting or mutating them."""
 
 	@abstractmethod
@@ -608,13 +608,16 @@ class PyZKDeviceAdapter(BiometricDeviceAdapter):
 		except Exception:
 			return ""
 
-	def get_identity(self) -> DeviceIdentity:
+	def get_identity(self, *, include_metadata: bool = True) -> DeviceIdentity:
 		conn = self._require_connection()
 		zk_errors = getattr(self, "_zk_errors", {})
 		try:
 			serial_number = str(conn.get_serialnumber() or "").strip()
 		except Exception as exc:
 			raise self._translate_exception(exc, zk_errors, "get_serialnumber") from exc
+
+		if not include_metadata:
+			return DeviceIdentity(serial_number=serial_number)
 
 		return DeviceIdentity(
 			serial_number=serial_number,
@@ -673,25 +676,30 @@ class PyZKDeviceAdapter(BiometricDeviceAdapter):
 		except Exception as exc:
 			raise self._translate_exception(exc, zk_errors, "read_users_buffer") from exc
 
-	def get_attendance_records(self) -> list[RawPunchRecord]:
+	def get_attendance_records(self, *, expected_records: int | None = None) -> list[RawPunchRecord]:
 		"""Retrieve raw attendance buffer via PyZK transport and parse in O(N) zero-copy mode.
 
 		Production code intentionally never falls back to ``conn.get_attendance()``,
-		which exhibits O(N^2) byte-slicing overhead at scale.
+		which exhibits O(N^2) byte-slicing overhead at scale. When ``expected_records``
+		is supplied from an immediately preceding ``get_capacity()`` call in the same
+		session, reuses it directly instead of issuing a redundant ``read_sizes()`` packet.
 		"""
 		conn = self._require_connection()
 		zk_errors = getattr(self, "_zk_errors", {})
 		self._require_raw_buffer_capability(conn)
 
 		try:
-			conn.read_sizes()
-			expected_records = max(0, cint(getattr(conn, "records", 0)))
-			if expected_records == 0:
+			if expected_records is None:
+				conn.read_sizes()
+				resolved_expected = max(0, cint(getattr(conn, "records", 0)))
+			else:
+				resolved_expected = max(0, cint(expected_records))
+			if resolved_expected == 0:
 				return []
 			raw_buffer, _size = conn.read_with_buffer(CMD_ATTLOG_RRQ)
 			parsed = parse_attendance_buffer(
 				raw_buffer,
-				expected_records=expected_records,
+				expected_records=resolved_expected,
 				layout_mode=self.config.record_layout_mode,
 				user_loader=lambda: self._load_user_lookup_index(conn, zk_errors),
 				encoding=self.config.encoding,
@@ -820,11 +828,13 @@ class FakeBiometricDeviceAdapter(BiometricDeviceAdapter):
 		self.method_calls.append("disconnect")
 		self.connected = False
 
-	def get_identity(self) -> DeviceIdentity:
+	def get_identity(self, *, include_metadata: bool = True) -> DeviceIdentity:
 		self._check_connected()
 		self.method_calls.append("get_identity")
 		if self.fail_on_identity is not None:
 			raise self.fail_on_identity
+		if not include_metadata:
+			return DeviceIdentity(serial_number=self.identity.serial_number)
 		return self.identity
 
 	def get_capacity(self) -> DeviceCapacity:
@@ -842,7 +852,7 @@ class FakeBiometricDeviceAdapter(BiometricDeviceAdapter):
 		raw = self._device_time if self._device_time is not None else now_datetime()
 		return localize_device_wall_time(raw, device_timezone=self.config.device_timezone)
 
-	def get_attendance_records(self) -> list[RawPunchRecord]:
+	def get_attendance_records(self, *, expected_records: int | None = None) -> list[RawPunchRecord]:
 		self._check_connected()
 		self.method_calls.append("get_attendance_records")
 		if self.fail_on_attendance is not None:

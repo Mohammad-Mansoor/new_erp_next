@@ -51,9 +51,19 @@ from jahan_kodak.biometric.constants import (
 	PUNCH_STATUS_QUEUED,
 	PUNCH_STATUS_SYNCED,
 	SERVER_ROLE_BRANCH,
+	ZK_PUNCH_STATE_TO_LOG_TYPE,
 	normalize_punch_time,
 	redact_sensitive_text,
 )
+
+_PUNCH_STATE_LABELS: dict[int, str] = {
+	0: "Check-In",
+	1: "Check-Out",
+	2: "Break-Out",
+	3: "Break-In",
+	4: "OT-In",
+	5: "OT-Out",
+}
 
 PAGE_NAME = "branch-attendance-sync-monitor"
 DEFAULT_TIMEZONE = "Asia/Kabul"
@@ -764,26 +774,54 @@ def _collect_branch_worker_health(*, cfg_branch_id: str | None, sync_enabled: bo
 	queues_set: set[str] = set()
 
 	try:
-		from frappe.utils.background_jobs import get_workers
+		from frappe.utils.background_jobs import get_queue, get_workers
 
 		workers = get_workers() or []
 		redis_queue_ok = True
-		workers_online = len(workers)
+
+		# Live RQ workers frequently return [] from w.queue_names() even while actively
+		# registered on default/short/long queues; fall back to per-queue worker sets.
+		worker_queue_fallback: dict[str, set[str]] = {}
+		needs_queue_lookup = any(
+			not (getattr(w, "queue_names", lambda: [])() or []) and getattr(w, "name", None)
+			for w in workers
+		)
+		if needs_queue_lookup:
+			for qn in ("default", "short", "long"):
+				try:
+					q_workers = get_workers(queue=get_queue(qn)) or []
+					for qw in q_workers:
+						wname = getattr(qw, "name", None)
+						if wname:
+							worker_queue_fallback.setdefault(str(wname), set()).add(qn)
+				except Exception:
+					pass
+
 		for w in workers:
 			try:
 				state = str(w.get_state() or "").strip().lower()
 			except Exception:
 				state = ""
-			if state == "busy":
-				workers_busy += 1
-			else:
-				workers_idle += 1
 
 			try:
 				raw_queues = w.queue_names() or []
 			except Exception:
 				raw_queues = []
 			short_names = {str(q).split(":")[-1].strip() for q in raw_queues if q}
+			wname = getattr(w, "name", None)
+			if not short_names and wname and str(wname) in worker_queue_fallback:
+				short_names.update(worker_queue_fallback[str(wname)])
+
+			# Skip expired/ghost Redis worker entries with unknown state and no active queue or PID
+			if state in ("", "?") and not short_names and not getattr(w, "pid", None):
+				continue
+
+			workers_online += 1
+			if state == "busy":
+				workers_busy += 1
+			else:
+				workers_idle += 1
+
 			queues_set.update(short_names)
 			if short_names & _STANDARD_FRAPPE_QUEUES:
 				standard_queue_workers += 1
@@ -850,7 +888,7 @@ def _collect_branch_worker_health(*, cfg_branch_id: str | None, sync_enabled: bo
 		tone = "red" if sync_enabled else "amber"
 		status_label = "No Active Workers"
 		if workers_online == 0:
-			summary = "0 active RQ workers detected — start bench workers (bench restart / supervisorctl) for automated 2-min polling & 1-min sync."
+			summary = "0 active RQ workers detected — start bench workers (bench restart / supervisorctl) for automated 1-min polling & sync."
 		else:
 			summary = (
 				f"{workers_online} worker(s) online on specialized queues, but 0 covering default/short/long "
@@ -1127,24 +1165,28 @@ def get_branch_punch_stream(
 	)
 
 	# Never join unrelated Employee personal fields (email/phone/salary/national ID); expose only ID if resolved.
-	records = [
-		{
-			"name": r["name"],
-			"punch_uid": r["punch_uid"],
-			"device": r.get("device"),
-			"device_serial_number": r.get("device_serial_number"),
-			"device_user_id": r.get("device_user_id"),
-			"employee": r.get("employee") or "",
-			"punch_time": _format_site_dt(r.get("punch_time")),
-			"punch_state_code": cint(r.get("punch_state_code") or 0),
-			"source_channel": r.get("source_channel"),
-			"status": r.get("status"),
-			"cloud_status": r.get("cloud_status") or "",
-			"last_outcome_code": r.get("last_outcome_code") or "",
-			"error_message": redact_sensitive_text(r.get("error_message"), max_length=240),
-		}
-		for r in rows
-	]
+	records = []
+	for r in rows:
+		state_code = cint(r.get("punch_state_code") or 0)
+		records.append(
+			{
+				"name": r["name"],
+				"punch_uid": r["punch_uid"],
+				"device": r.get("device"),
+				"device_serial_number": r.get("device_serial_number"),
+				"device_user_id": r.get("device_user_id"),
+				"employee": r.get("employee") or "",
+				"punch_time": _format_site_dt(r.get("punch_time")),
+				"punch_state_code": state_code,
+				"punch_state_label": _PUNCH_STATE_LABELS.get(state_code, f"State {state_code}"),
+				"inferred_log_type": ZK_PUNCH_STATE_TO_LOG_TYPE.get(state_code, ""),
+				"source_channel": r.get("source_channel"),
+				"status": r.get("status"),
+				"cloud_status": r.get("cloud_status") or "",
+				"last_outcome_code": r.get("last_outcome_code") or "",
+				"error_message": redact_sensitive_text(r.get("error_message"), max_length=240),
+			}
+		)
 
 	return {
 		"status": "OK",

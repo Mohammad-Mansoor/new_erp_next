@@ -18,6 +18,7 @@ Step 2.2A invariants:
 
 from __future__ import annotations
 
+import inspect
 import secrets
 import time
 from collections.abc import Callable
@@ -55,7 +56,7 @@ from jahan_kodak.biometric.device_adapter import (
 	localize_device_wall_time,
 	redact_device_text,
 )
-from jahan_kodak.biometric.locks import site_redis_lock
+from jahan_kodak.biometric.locks import make_site_lock_key, site_redis_lock
 
 # Uses the existing Phase 1 Select option on Attendance Sync Run Log without
 # modifying closed Phase 1 DocType metadata.
@@ -67,6 +68,9 @@ MIN_VALID_PUNCH_DATETIME = datetime(2020, 1, 1, 0, 0, 0)
 MAX_FUTURE_RECORD_DRIFT = timedelta(hours=24)
 MAX_FUTURE_WATERMARK_TOLERANCE = timedelta(minutes=10)
 DEFAULT_PULL_LOCK_TIMEOUT = 120
+IDLE_FAST_PATH_MAX_SKIP_MINUTES = 10
+FULL_PULL_MARKER_TTL_SECONDS = 900
+IMMEDIATE_DELIVERY_JOB_TIMEOUT_SECONDS = 180
 
 
 @dataclass
@@ -450,6 +454,88 @@ def _prepare_candidate_punches(
 	return prepared, skipped_before_cutoff, in_batch_duplicates, invalid_count, warnings
 
 
+def _full_pull_marker_key(device_name: str) -> str:
+	return make_site_lock_key(f"last_full_pull_at::{device_name}")
+
+
+def _read_last_full_pull_at(device_name: str) -> datetime | None:
+	raw = frappe.cache.get(_full_pull_marker_key(device_name))
+	if not raw:
+		return None
+	text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+	try:
+		return normalize_punch_time(text)
+	except Exception:
+		return None
+
+
+def _record_last_full_pull_at(device_name: str, ts: datetime) -> None:
+	frappe.cache.set(_full_pull_marker_key(device_name), format_punch_time(ts), ex=FULL_PULL_MARKER_TTL_SECONDS)
+
+
+def clear_device_full_pull_marker(device_name: str) -> None:
+	"""Clear the site-scoped full-buffer verification marker for ``device_name``."""
+	frappe.cache.delete(_full_pull_marker_key(device_name))
+
+
+def _callable_accepts_kwarg(fn: Callable[..., Any], kwarg_name: str) -> bool:
+	try:
+		sig = inspect.signature(fn)
+	except (TypeError, ValueError):
+		return False
+	for param in sig.parameters.values():
+		if param.kind == inspect.Parameter.VAR_KEYWORD:
+			return True
+		if param.name == kwarg_name and param.kind in (
+			inspect.Parameter.POSITIONAL_OR_KEYWORD,
+			inspect.Parameter.KEYWORD_ONLY,
+		):
+			return True
+	return False
+
+
+def _call_get_identity(active_adapter: BiometricDeviceAdapter, *, include_metadata: bool) -> DeviceIdentity:
+	if _callable_accepts_kwarg(active_adapter.get_identity, "include_metadata"):
+		return active_adapter.get_identity(include_metadata=include_metadata)
+	return active_adapter.get_identity()
+
+
+def _call_get_attendance_records(
+	active_adapter: BiometricDeviceAdapter,
+	*,
+	expected_records: int | None,
+) -> list[RawPunchRecord]:
+	if expected_records is not None and _callable_accepts_kwarg(
+		active_adapter.get_attendance_records, "expected_records"
+	):
+		return active_adapter.get_attendance_records(expected_records=expected_records)
+	return active_adapter.get_attendance_records()
+
+
+def enqueue_immediate_branch_delivery() -> bool:
+	"""Trigger an immediate deduplicated Local-to-Cloud delivery job after commit.
+
+	Non-fatal: a Redis enqueue failure is logged and never fails an already-staged pull,
+	because the 1-minute ``scheduled_branch_sync_tick`` cron remains active as a safety net.
+	"""
+	try:
+		frappe.enqueue(
+			"jahan_kodak.biometric.sync_scheduler.run_scheduled_branch_delivery",
+			queue="short",
+			timeout=IMMEDIATE_DELIVERY_JOB_TIMEOUT_SECONDS,
+			job_id=make_site_lock_key("branch_delivery_immediate"),
+			deduplicate=True,
+			enqueue_after_commit=True,
+		)
+		return True
+	except Exception as exc:
+		frappe.log_error(
+			title="Biometric Immediate Cloud Delivery Enqueue Error",
+			message=redact_device_text(str(exc) or exc.__class__.__name__),
+		)
+		return False
+
+
 def pull_device_punches(
 	device_name: str,
 	*,
@@ -461,6 +547,7 @@ def pull_device_punches(
 	site_timezone: str | None = None,
 	lock_timeout: int = DEFAULT_PULL_LOCK_TIMEOUT,
 	blocking_lock: bool = False,
+	allow_idle_fast_path: bool = False,
 ) -> DevicePullResult:
 	"""Pull attendance logs from a single LAN device and stage them locally as ``Pending``.
 
@@ -472,6 +559,11 @@ def pull_device_punches(
 	- Never mutates device clock, device users, or device flash memory.
 	- Never advances ``last_pulled_punch_time`` on connection failures, invalid
 	  timestamps, or partial DB insert failures.
+	- When ``allow_idle_fast_path=True`` (background scheduler ticks only), skips
+	  downloading an unchanged attendance log buffer if ``device_log_count`` is
+	  identical to the last clean full pull, flash capacity is not full, and the
+	  10-minute periodic safety sweep has not elapsed. Manual pulls always set
+	  ``allow_idle_fast_path=False`` and force a full buffer download.
 	"""
 	config = _load_branch_config(require_enabled=require_sync_enabled)
 	device = _load_device_doc(device_name, require_enabled=True)
@@ -485,6 +577,9 @@ def pull_device_punches(
 		normalize_punch_time(device.last_pulled_punch_time) if getattr(device, "last_pulled_punch_time", None) else None
 	)
 	old_watermark_str = format_punch_time(old_watermark) if old_watermark else None
+	need_full_identity = not bool((getattr(device, "firmware_version", "") or "").strip())
+	previous_log_count = cint(getattr(device, "device_log_count", 0))
+	has_prior_clean_pull = bool(old_watermark is not None and getattr(device, "last_successful_pull_at", None))
 
 	with site_redis_lock(
 		f"device_pull::{device.name}",
@@ -544,13 +639,38 @@ def pull_device_punches(
 			active_adapter = factory(conn_config)
 
 		# Step 2: Strictly read-only hardware session (guaranteed disconnect via context manager).
+		idle_fast_path = False
 		try:
 			with active_adapter:
-				identity = active_adapter.get_identity()
+				identity = _call_get_identity(active_adapter, include_metadata=need_full_identity)
 				expected_sn = _verify_device_identity(device, identity)
 				capacity = active_adapter.get_capacity()
 				device_wall_time = active_adapter.get_device_time()
-				raw_records = active_adapter.get_attendance_records()
+
+				effective_capacity = (
+					capacity.records_cap
+					if capacity.records_cap > 0
+					else cint(getattr(device, "device_log_capacity", 0) or 0)
+				)
+				if (
+					allow_idle_fast_path
+					and has_prior_clean_pull
+					and capacity.records == previous_log_count
+					and (effective_capacity <= 0 or capacity.records < effective_capacity)
+				):
+					last_full_pull_at = _read_last_full_pull_at(device.name)
+					if last_full_pull_at is not None and timedelta(0) <= (
+						site_now - last_full_pull_at
+					) < timedelta(minutes=IDLE_FAST_PATH_MAX_SKIP_MINUTES):
+						idle_fast_path = True
+
+				if idle_fast_path:
+					raw_records = []
+				else:
+					raw_records = _call_get_attendance_records(
+						active_adapter,
+						expected_records=capacity.records,
+					)
 		except DeviceAdapterError as exc:
 			duration_ms = int((time.monotonic() - started_mono) * 1000)
 			err_msg = redact_device_text(str(exc))
@@ -604,11 +724,6 @@ def pull_device_punches(
 				f"(threshold +/-{max_skew}s; automatic clock sync disabled pending K70 verification)."
 			)
 
-		effective_capacity = (
-			capacity.records_cap
-			if capacity.records_cap > 0
-			else cint(getattr(device, "device_log_capacity", 0) or 0)
-		)
 		configured_warn_threshold = max(1, cint(getattr(config, "flash_capacity_warn_threshold", 64000)))
 		if effective_capacity > 0:
 			pct_80_threshold = max(1, int(effective_capacity * 0.80))
@@ -621,6 +736,65 @@ def pull_device_punches(
 				f"FLASH_CAPACITY_WARNING: device stores {capacity.records} logs "
 				f"(warning threshold {flash_warn_threshold}, capacity {effective_capacity or 'unknown'}; "
 				"automatic memory clearing is permanently disabled)."
+			)
+
+		if idle_fast_path:
+			summary_parts = [
+				"idle_fast_path=1",
+				f"device_log_count={capacity.records}",
+				f"drift={clock_drift_seconds:+d}s",
+			]
+			if warnings:
+				summary_parts.append("warnings=" + " | ".join(warnings[:5]))
+			summary_msg = redact_device_text("; ".join(summary_parts), max_length=2000)
+
+			telemetry_updates: dict[str, Any] = {
+				"connection_status": "Online",
+				"device_user_count": capacity.users,
+				"device_log_count": capacity.records,
+				"device_log_capacity": effective_capacity,
+				"last_device_time": device_time_site,
+				"last_heartbeat_at": site_now,
+				"last_successful_pull_at": site_now,
+				"last_error": "" if not warnings else redact_device_text(" | ".join(warnings[:3]), max_length=500),
+			}
+			if identity.firmware_version:
+				telemetry_updates["firmware_version"] = identity.firmware_version
+			frappe.db.set_value("Biometric Device", device.name, telemetry_updates, update_modified=True)
+
+			duration_ms = int((time.monotonic() - started_mono) * 1000)
+			run_log = _record_run_log(
+				server_role=config.server_role,
+				branch_id=branch_id,
+				device_name=device.name,
+				status="Success",
+				started_at=site_now,
+				duration_ms=duration_ms,
+				records_fetched=0,
+				records_new=0,
+				records_failed=0,
+				message=summary_msg,
+			)
+			return DevicePullResult(
+				device=device.name,
+				branch_id=branch_id,
+				status="Success",
+				outcome_code="PULL_IDLE_NO_NEW_RECORDS",
+				records_fetched=0,
+				records_considered=0,
+				records_skipped_before_cutoff=0,
+				records_new=0,
+				records_duplicate=0,
+				records_failed=0,
+				watermark_before=old_watermark_str,
+				watermark_after=old_watermark_str,
+				clock_drift_seconds=clock_drift_seconds,
+				device_log_count=capacity.records,
+				device_log_capacity=effective_capacity,
+				flash_warning=flash_warning,
+				duration_ms=duration_ms,
+				run_log=run_log,
+				warnings=warnings,
 			)
 
 		# Step 4: Validate timestamps, apply incremental cutoff, and batch-deduplicate.
@@ -679,11 +853,6 @@ def pull_device_punches(
 		new_watermark_str = format_punch_time(new_watermark) if new_watermark else None
 
 		# Step 6: Update read-only device telemetry and record audit run log.
-		effective_capacity = (
-			capacity.records_cap
-			if capacity.records_cap > 0
-			else cint(getattr(device, "device_log_capacity", 0) or 0)
-		)
 		run_status = "Success" if (records_failed == 0 and insert_failures == 0) else "Partial"
 		outcome_code = "PULL_SUCCESS" if run_status == "Success" else "PULL_PARTIAL"
 		summary_parts = [
@@ -698,7 +867,7 @@ def pull_device_punches(
 			summary_parts.append("warnings=" + " | ".join(warnings[:5]))
 		summary_msg = redact_device_text("; ".join(summary_parts), max_length=2000)
 
-		telemetry_updates: dict[str, Any] = {
+		telemetry_updates = {
 			"connection_status": "Online",
 			"device_user_count": capacity.users,
 			"device_log_count": capacity.records,
@@ -714,6 +883,7 @@ def pull_device_punches(
 			telemetry_updates["last_successful_pull_at"] = site_now
 			if new_watermark is not None and new_watermark != old_watermark:
 				telemetry_updates["last_pulled_punch_time"] = new_watermark
+			_record_last_full_pull_at(device.name, site_now)
 
 		frappe.db.set_value("Biometric Device", device.name, telemetry_updates, update_modified=True)
 
@@ -954,7 +1124,10 @@ def test_device_connection(device_name: str) -> dict[str, Any]:
 def pull_device_punches_now(device_name: str) -> dict[str, Any]:
 	"""System Manager manual LAN pull into local Pending Biometric Punch Log staging."""
 	_assert_system_manager()
-	return pull_device_punches(device_name).to_dict()
+	result = pull_device_punches(device_name, allow_idle_fast_path=False)
+	payload = result.to_dict()
+	payload["delivery_triggered"] = enqueue_immediate_branch_delivery() if cint(result.records_new) > 0 else False
+	return payload
 
 
 @frappe.whitelist()

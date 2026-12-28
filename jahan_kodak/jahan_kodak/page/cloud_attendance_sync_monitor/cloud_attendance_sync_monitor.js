@@ -779,11 +779,18 @@ class CloudAttendanceSyncMonitor {
 					);
 				}
 				const errTxt = r.last_error || "";
+				const lt = (r.log_type || "").toUpperCase();
+				const typeCell = lt === "IN"
+					? this.badge("IN", "green")
+					: lt === "OUT"
+						? this.badge("OUT", "amber")
+						: `<span class="jk-casm-mono">-</span>`;
 				return `<tr>
 					<td>${this.doc_link("Attendance Sync Inbox", r.name, r.event_id)}</td>
 					<td class="jk-casm-mono">${this.esc(r.branch_id || "-")}</td>
 					<td>${r.device ? this.doc_link("Biometric Device", r.device, r.device) : this.esc(r.device_serial_number || "-")}</td>
 					<td class="jk-casm-mono">${this.esc(r.punch_time || "-")}</td>
+					<td>${typeCell}</td>
 					<td>${this.badge(r.status, this.status_tone(r.status), true)}</td>
 					<td>${r.employee ? this.doc_link("Employee", r.employee, r.employee) : this.esc(r.device_user_id || "-")}</td>
 					<td>${r.employee_checkin ? this.doc_link("Employee Checkin", r.employee_checkin, r.employee_checkin) : this.esc(r.punch_outcome || "-")}</td>
@@ -807,6 +814,7 @@ class CloudAttendanceSyncMonitor {
 							<th>${this.esc(__("Branch"))}</th>
 							<th>${this.esc(__("Device"))}</th>
 							<th>${this.esc(__("Punch Time"))}</th>
+							<th>${this.esc(__("Type"))}</th>
 							<th>${this.esc(__("Status"))}</th>
 							<th>${this.esc(__("Employee / PIN"))}</th>
 							<th>${this.esc(__("Checkin / Outcome"))}</th>

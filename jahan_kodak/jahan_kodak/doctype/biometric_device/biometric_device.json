@@ -154,7 +154,7 @@
    "label": "Socket Timeout (Seconds)"
   },
   {
-   "default": "2",
+   "default": "1",
    "fieldname": "poll_interval_minutes",
    "fieldtype": "Int",
    "label": "Poll Interval (Minutes)"
@@ -183,7 +183,7 @@
    "label": "Debounce Minutes Override"
   },
   {
-   "default": "Auto (Alternating Shift)",
+   "default": "Map Device Punch State",
    "fieldname": "punch_direction_mode",
    "fieldtype": "Select",
    "label": "Punch Direction Mode",
@@ -328,7 +328,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 22:35:00.000000",
+ "modified": "2026-12-27 23:15:00.000000",
  "modified_by": "Administrator",
  "module": "Jahan Kodak",
  "name": "Biometric Device",

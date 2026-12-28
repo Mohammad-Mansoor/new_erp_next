@@ -32,7 +32,7 @@ VALID_PUNCH_DIRECTION_MODES = frozenset(
 	}
 )
 
-# Verified against ZKTeco K40 / pyzk Attendance.punch semantics:
+# Verified against ZKTeco K40 / K70 / Standalone SDK (SSR_GetGeneralLogData) & pyzk Attendance.punch semantics:
 # 0=Check-In, 1=Check-Out, 2=Break-Out, 3=Break-In, 4=Overtime-In, 5=Overtime-Out
 ZK_PUNCH_STATE_TO_LOG_TYPE: dict[int, str] = {
 	0: "IN",
@@ -41,6 +41,19 @@ ZK_PUNCH_STATE_TO_LOG_TYPE: dict[int, str] = {
 	3: "IN",
 	4: "IN",
 	5: "OUT",
+}
+
+# Informational ZKTeco verification method labels (byte 26 / pyzk Attendance.status -> verify_type_code).
+# Never used as a restrictive allowlist: all device-supported authentication methods
+# (Fingerprint, Card, Face, Password, Palm, and combinations) are accepted verbatim.
+ZK_VERIFY_TYPE_LABELS: dict[int, str] = {
+	0: "Password",
+	1: "Fingerprint",
+	2: "Card",
+	3: "Password + Fingerprint",
+	4: "Card + Fingerprint",
+	15: "Face",
+	25: "Palm",
 }
 
 PUNCH_STATUS_PENDING = "Pending"

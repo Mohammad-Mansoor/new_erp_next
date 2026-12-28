@@ -191,20 +191,18 @@ override_doctype_class = {
 # Scheduled Tasks
 # ---------------
 # Isolated biometric attendance polling, synchronization, and D4 retention jobs.
-# - Phase 2 LAN polling (Local Branch only, */2 * * * *): per-device `poll_interval_minutes`
-#   is enforced inside `scheduled_poll_lan_devices()` (1-minute setting runs on 2-minute cadence).
+# - Phase 2 LAN polling (Local Branch only, * * * * *): per-device `poll_interval_minutes`
+#   is enforced inside `scheduled_poll_lan_devices()` with jitter tolerance and lightweight
+#   idle-minute checks; newly staged punches also trigger immediate Cloud delivery.
 # - Phase 3 Branch sync & Cloud Inbox ticks (* * * * *): each tick strictly validates
 #   `Attendance Sync Config.enabled` and `server_role` before touching Redis or queues
 #   (dormant <1 ms fast-exit when disabled or running on the opposite role).
 # - Phase 3 D4 retention (daily): prunes payload_json on old terminal Synced/Processed rows
 #   and deletes old Run Logs while preserving lifetime event_id & payload_hash deduplication.
-# - Physical ZKTeco K70 compatibility remains UNVERIFIED until field hardware validation.
 scheduler_events = {
 	"cron": {
-		"*/2 * * * *": [
-			"jahan_kodak.biometric.scheduler.scheduled_poll_lan_devices",
-		],
 		"* * * * *": [
+			"jahan_kodak.biometric.scheduler.scheduled_poll_lan_devices",
 			"jahan_kodak.biometric.sync_scheduler.scheduled_branch_sync_tick",
 			"jahan_kodak.biometric.sync_scheduler.scheduled_cloud_inbox_tick",
 		],

@@ -408,7 +408,7 @@ class BranchAttendanceSyncMonitor {
 					<div class="jk-basm-worker-cell">
 						<div class="jk-basm-worker-k">${this.esc(__("Last Automated LAN Pull"))}</div>
 						<div class="jk-basm-worker-v jk-basm-mono">${this.esc(wh.last_poll_run_at || __("No Run Yet"))}</div>
-						<div class="jk-basm-worker-sub">${this.esc(__("Cron schedule: every 2 min"))}</div>
+						<div class="jk-basm-worker-sub">${this.esc(__("Cron schedule: every 1 min"))}</div>
 					</div>
 					<div class="jk-basm-worker-cell">
 						<div class="jk-basm-worker-k">${this.esc(__("Last Automated Cloud Sync"))}</div>
@@ -769,18 +769,25 @@ class BranchAttendanceSyncMonitor {
 			return this.render_empty(__("No locally staged biometric punches found."));
 		}
 		const rows = data.records
-			.map(
-				(r) => `<tr>
+			.map((r) => {
+				const dir = (r.inferred_log_type || "").toUpperCase();
+				const lbl = r.punch_state_label || `State ${r.punch_state_code}`;
+				const stateCell = dir === "IN"
+					? this.badge(`IN · ${lbl}`, "green")
+					: dir === "OUT"
+						? this.badge(`OUT · ${lbl}`, "amber")
+						: this.badge(lbl, "gray");
+				return `<tr>
 					<td>${this.doc_link("Biometric Punch Log", r.name, r.punch_uid)}</td>
 					<td>${r.device ? this.doc_link("Biometric Device", r.device, r.device) : this.esc(r.device_serial_number || "-")}</td>
 					<td class="jk-basm-mono">${this.esc(r.device_user_id || "-")}</td>
 					<td class="jk-basm-mono">${this.esc(r.employee || "-")}</td>
 					<td class="jk-basm-mono">${this.esc(r.punch_time || "-")}</td>
-					<td class="jk-basm-mono">${this.esc(r.punch_state_code)}</td>
+					<td title="Code ${this.esc(r.punch_state_code)}">${stateCell}</td>
 					<td>${this.badge(r.source_channel || "-", "blue")}</td>
 					<td>${this.badge(r.status, this.status_tone(r.status), true)}</td>
-				</tr>`
-			)
+				</tr>`;
+			})
 			.join("");
 
 		this.$panel.html(`
@@ -797,7 +804,7 @@ class BranchAttendanceSyncMonitor {
 							<th>${this.esc(__("Employee PIN"))}</th>
 							<th>${this.esc(__("Resolved Employee"))}</th>
 							<th>${this.esc(__("Punch Time"))}</th>
-							<th>${this.esc(__("Punch State"))}</th>
+							<th>${this.esc(__("Punch Type"))}</th>
 							<th>${this.esc(__("Source Channel"))}</th>
 							<th>${this.esc(__("Delivery Status"))}</th>
 						</tr></thead>

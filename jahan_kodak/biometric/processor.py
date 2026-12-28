@@ -126,6 +126,49 @@ def _lookup_employee_by_device_id(device_user_id: str) -> tuple[dict[str, Any] |
 	return rows[0], None
 
 
+def _resolve_alternating_log_type(
+	*,
+	employee: str,
+	punch_time: datetime,
+	shift_timings: dict[str, Any] | None,
+) -> str:
+	"""Deterministically resolve explicit IN/OUT by alternating from prior check-ins.
+
+	Executes under ``_lock_employee_current_row()`` (FOR UPDATE on Employee) and uses
+	a ``LOCK IN SHARE MODE`` current read so concurrent MariaDB REPEATABLE READ
+	transactions observe committed check-ins inside the active shift window (or same
+	site calendar day when off-shift/unassigned).
+	"""
+	if shift_timings and shift_timings.get("actual_start"):
+		window_start = normalize_punch_time(shift_timings["actual_start"])
+	else:
+		window_start = punch_time.replace(hour=0, minute=0, second=0, microsecond=0)
+
+	prior_rows = frappe.db.sql(
+		"""
+		SELECT `name`, `log_type`
+		FROM `tabEmployee Checkin`
+		WHERE `employee` = %s
+		  AND `time` >= %s
+		  AND `time` < %s
+		ORDER BY `time` DESC, `creation` DESC
+		LOCK IN SHARE MODE
+		""",
+		(employee, window_start, punch_time),
+		as_dict=True,
+	)
+	if not prior_rows:
+		return "IN"
+
+	latest_lt = (prior_rows[0].get("log_type") or "").strip().upper()
+	if latest_lt == "IN":
+		return "OUT"
+	if latest_lt == "OUT":
+		return "IN"
+	# Prior check-in had blank log_type (legacy data): alternate by count parity in window.
+	return "OUT" if (len(prior_rows) % 2 == 1) else "IN"
+
+
 def _resolve_log_type_for_punch(
 	*,
 	employee: str,
@@ -133,39 +176,68 @@ def _resolve_log_type_for_punch(
 	punch_state_code: int,
 	device: dict[str, Any] | None,
 ) -> tuple[str | None, str | None]:
-	"""Resolve log_type and protect against HRMS v15.60.4 get_shift_type omitting determine_check_in_and_check_out."""
-	direction_mode = (device or {}).get("punch_direction_mode") or DIRECTION_MODE_AUTO
-	resolved: str | None = None
+	"""Resolve explicit IN/OUT log_type while protecting against strict Shift Type omissions.
 
-	if direction_mode == DIRECTION_MODE_FORCE_IN:
-		resolved = "IN"
-	elif direction_mode == DIRECTION_MODE_FORCE_OUT:
-		resolved = "OUT"
-	elif direction_mode == DIRECTION_MODE_MAP_STATE:
-		resolved = ZK_PUNCH_STATE_TO_LOG_TYPE.get(cint(punch_state_code))
-	else:
-		# Auto (Alternating Shift): leave blank unless matched shift strictly requires Log Type
-		resolved = None
-
+	- ``Map Device Punch State`` (default when unset/unregistered): maps the biometric
+	  terminal screen state (0=Check-In, 1=Check-Out, 2=Break-Out, 3=Break-In, 4=OT-In,
+	  5=OT-Out) explicitly to ``IN``/``OUT``. Unmapped codes (e.g., 255) fail clearly on
+	  strict Log Type shifts and safely fall back to alternating ``IN``/``OUT`` otherwise.
+	- ``Auto (Alternating Shift)``: preserves strict Shift Type guards on strict shifts,
+	  and assigns explicit alternating ``IN``/``OUT`` otherwise so ``Employee Checkin.log_type``
+	  is never left blank.
+	- ``Force IN`` / ``Force OUT``: always returns ``"IN"`` / ``"OUT"``.
+	"""
+	direction_mode = (device or {}).get("punch_direction_mode") or DIRECTION_MODE_MAP_STATE
 	shift_timings = get_actual_start_end_datetime_of_shift(employee, punch_time, True)
+	shift_name: str | None = None
+	determine_mode: str | None = None
 	if shift_timings and shift_timings.get("shift_type"):
 		shift_name = shift_timings["shift_type"].get("name")
-		determine_mode = (
-			frappe.db.get_value("Shift Type", shift_name, "determine_check_in_and_check_out")
-			if shift_name
-			else None
-		)
-		if determine_mode == STRICT_LOG_TYPE_SHIFT_MODE and not resolved:
-			fallback_log_type = ZK_PUNCH_STATE_TO_LOG_TYPE.get(cint(punch_state_code))
-			if fallback_log_type:
-				resolved = fallback_log_type
-			else:
-				return (
-					None,
-					f"Shift Type '{shift_name}' requires strict Log Type, but punch state code '{punch_state_code}' cannot be mapped to IN/OUT.",
-				)
+		if shift_name:
+			determine_mode = frappe.db.get_value("Shift Type", shift_name, "determine_check_in_and_check_out")
 
-	return resolved, None
+	is_strict_shift = determine_mode == STRICT_LOG_TYPE_SHIFT_MODE
+	state_mapped = ZK_PUNCH_STATE_TO_LOG_TYPE.get(cint(punch_state_code))
+
+	if direction_mode == DIRECTION_MODE_FORCE_IN:
+		return "IN", None
+	if direction_mode == DIRECTION_MODE_FORCE_OUT:
+		return "OUT", None
+
+	if direction_mode == DIRECTION_MODE_MAP_STATE:
+		if state_mapped:
+			return state_mapped, None
+		if is_strict_shift:
+			return (
+				None,
+				f"Shift Type '{shift_name}' requires strict Log Type, but punch state code '{punch_state_code}' cannot be mapped to IN/OUT.",
+			)
+		return (
+			_resolve_alternating_log_type(
+				employee=employee,
+				punch_time=punch_time,
+				shift_timings=shift_timings,
+			),
+			None,
+		)
+
+	# Auto (Alternating Shift):
+	if is_strict_shift:
+		if state_mapped:
+			return state_mapped, None
+		return (
+			None,
+			f"Shift Type '{shift_name}' requires strict Log Type, but punch state code '{punch_state_code}' cannot be mapped to IN/OUT.",
+		)
+
+	return (
+		_resolve_alternating_log_type(
+			employee=employee,
+			punch_time=punch_time,
+			shift_timings=shift_timings,
+		),
+		None,
+	)
 
 
 def _lock_employee_current_row(employee_name: str) -> dict[str, Any] | None:
