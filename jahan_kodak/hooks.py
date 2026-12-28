@@ -37,7 +37,8 @@ page_js = {
         "public/js/pos_exchange_ui.js",
         "public/js/pos_single_key_workflow.js",
         "public/js/pos_discount_toggle.js",
-        "public/js/pos_recent_order_cashier_filter.js"
+        "public/js/pos_recent_order_cashier_filter.js",
+        "public/js/pos_cart_item_code.js"
     ]
 }
 

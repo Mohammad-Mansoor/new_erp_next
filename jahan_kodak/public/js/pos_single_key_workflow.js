@@ -98,7 +98,13 @@ window.addEventListener("keydown", function(e) {
         // If the input is empty, we ignore the input and treat Space as the shortcut!
     }
 
-    // 2. EXCHANGE OVERLAY PRIORITY
+    // 2. NORMAL MODAL PROTECTION
+    // If any blocking modal (including error dialogs over Exchange) is open, let Space act normally.
+    if ($('.modal:visible').length > 0) {
+        return;
+    }
+
+    // 3. EXCHANGE OVERLAY PRIORITY
     const $exchange = $('.pos-exchange-overlay:visible');
     if ($exchange.length > 0) {
         e.preventDefault();
@@ -124,12 +130,6 @@ window.addEventListener("keydown", function(e) {
         // Do nothing, lock is held naturally by button state.
         
         return; // Terminate early so normal POS doesn't fire
-    }
-
-    // 3. NORMAL MODAL PROTECTION
-    // If any blocking modal is open, let Space act normally. DO NOT submit underlying POS.
-    if ($('.modal:visible').length > 0) {
-        return;
     }
 
     // Ensure we are inside the POS page and the controller is actually initialized
