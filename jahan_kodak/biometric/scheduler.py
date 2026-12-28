@@ -33,9 +33,14 @@ from jahan_kodak.biometric.constants import (
 from jahan_kodak.biometric.device_adapter import redact_device_text
 from jahan_kodak.biometric.locks import make_site_lock_key, site_redis_lock
 from jahan_kodak.biometric.usb_import import AUTHORIZED_USB_IMPORT_ROLES, USB_COLUMN_PROFILES
-from jahan_kodak.biometric.zk_pull import pull_device_punches
+from jahan_kodak.biometric.zk_pull import (
+	clear_device_full_pull_marker,
+	enqueue_immediate_branch_delivery,
+	pull_device_punches,
+)
 
-DEFAULT_POLL_INTERVAL_MINUTES = 2
+DEFAULT_POLL_INTERVAL_MINUTES = 1
+CRON_JITTER_GRACE_SECONDS = 15
 MIN_JOB_TIMEOUT_SECONDS = 60
 MAX_JOB_TIMEOUT_SECONDS = 180
 DISPATCH_LOCK_NAME = "scheduler_poll_lan_dispatch"
@@ -65,13 +70,14 @@ def _read_last_attempt_timestamp(device_name: str) -> datetime | None:
 
 
 def _record_attempt_timestamp(device_name: str, attempt_dt: datetime, poll_interval_minutes: int) -> None:
-	ttl_seconds = max(30, int(poll_interval_minutes) * 60)
+	ttl_seconds = max(20, int(poll_interval_minutes) * 60 - CRON_JITTER_GRACE_SECONDS)
 	frappe.cache.set(_attempt_cooldown_key(device_name), format_punch_time(attempt_dt), ex=ttl_seconds)
 
 
 def clear_device_poll_cooldown(device_name: str) -> None:
-	"""Clear the site-scoped scheduler attempt cooldown key for ``device_name``."""
+	"""Clear the site-scoped scheduler attempt cooldown and full-pull marker for ``device_name``."""
 	frappe.cache.delete(_attempt_cooldown_key(device_name))
+	clear_device_full_pull_marker(device_name)
 
 
 def is_device_due_for_poll(
@@ -84,7 +90,9 @@ def is_device_due_for_poll(
 	Checks both persisted telemetry timestamps (``last_heartbeat_at`` /
 	``last_successful_pull_at``) and the site-scoped Redis attempt cooldown key
 	so offline devices still honor ``poll_interval_minutes`` instead of being
-	retried aggressively on every tick.
+	retried aggressively on every tick. Applies ``CRON_JITTER_GRACE_SECONDS`` so
+	a poll that finishes a few seconds past the minute boundary is not skipped on
+	the next minute's cron tick.
 	"""
 	device_name = (device_row.get("name") or "").strip()
 	if not device_name:
@@ -92,7 +100,10 @@ def is_device_due_for_poll(
 
 	site_now = normalize_punch_time(reference_now or now_datetime())
 	interval_minutes = max(1, min(60, cint(device_row.get("poll_interval_minutes") or DEFAULT_POLL_INTERVAL_MINUTES)))
-	interval_delta = timedelta(minutes=interval_minutes)
+	effective_delta = max(
+		timedelta(seconds=30),
+		timedelta(minutes=interval_minutes) - timedelta(seconds=CRON_JITTER_GRACE_SECONDS),
+	)
 
 	# Check active pull lock using the exact same Redis Lock key used by site_redis_lock()
 	# (frappe.cache.exists() auto-prefixes via make_key(), whereas Redis.lock() does not).
@@ -101,7 +112,7 @@ def is_device_due_for_poll(
 
 	# Check Redis attempt cooldown (covers offline devices whose DB heartbeat doesn't advance).
 	last_attempt = _read_last_attempt_timestamp(device_name)
-	if last_attempt is not None and (site_now - last_attempt) < interval_delta:
+	if last_attempt is not None and (site_now - last_attempt) < effective_delta:
 		return False, "COOLDOWN_ACTIVE"
 
 	# Check persisted telemetry timestamps.
@@ -116,7 +127,7 @@ def is_device_due_for_poll(
 
 	if candidates:
 		latest_db_ts = max(candidates)
-		if (site_now - latest_db_ts) < interval_delta:
+		if (site_now - latest_db_ts) < effective_delta:
 			return False, "NOT_DUE_YET"
 
 	return True, "DUE"
@@ -131,6 +142,9 @@ def run_scheduled_device_pull(
 
 	Re-validates config role/enabled flags and device enabled state inside the
 	worker so queued jobs exit safely if an admin disables sync mid-flight.
+	When one or more new punches are staged, immediately enqueues an asynchronous
+	Local-to-Cloud delivery job (after commit, deduplicated) instead of waiting
+	for the next 1-minute branch sync cron tick.
 	"""
 	clean_name = (device_name or "").strip()
 	if not clean_name:
@@ -164,8 +178,14 @@ def run_scheduled_device_pull(
 			reference_now=reference_now,
 			require_sync_enabled=True,
 			blocking_lock=False,
+			allow_idle_fast_path=True,
 		)
-		return result.to_dict()
+		payload = result.to_dict()
+		delivery_triggered = False
+		if cint(result.records_new) > 0:
+			delivery_triggered = enqueue_immediate_branch_delivery()
+		payload["delivery_triggered"] = delivery_triggered
+		return payload
 	except Exception as exc:
 		err_msg = redact_device_text(str(exc) or exc.__class__.__name__)
 		frappe.log_error(

@@ -840,26 +840,54 @@ def _collect_cloud_worker_health(*, sync_enabled: bool) -> dict[str, Any]:
 	queues_set: set[str] = set()
 
 	try:
-		from frappe.utils.background_jobs import get_workers
+		from frappe.utils.background_jobs import get_queue, get_workers
 
 		workers = get_workers() or []
 		redis_queue_ok = True
-		workers_online = len(workers)
+
+		# Live RQ workers frequently return [] from w.queue_names() even while actively
+		# registered on default/short/long queues; fall back to per-queue worker sets.
+		worker_queue_fallback: dict[str, set[str]] = {}
+		needs_queue_lookup = any(
+			not (getattr(w, "queue_names", lambda: [])() or []) and getattr(w, "name", None)
+			for w in workers
+		)
+		if needs_queue_lookup:
+			for qn in ("default", "short", "long"):
+				try:
+					q_workers = get_workers(queue=get_queue(qn)) or []
+					for qw in q_workers:
+						wname = getattr(qw, "name", None)
+						if wname:
+							worker_queue_fallback.setdefault(str(wname), set()).add(qn)
+				except Exception:
+					pass
+
 		for w in workers:
 			try:
 				state = str(w.get_state() or "").strip().lower()
 			except Exception:
 				state = ""
-			if state == "busy":
-				workers_busy += 1
-			else:
-				workers_idle += 1
 
 			try:
 				raw_queues = w.queue_names() or []
 			except Exception:
 				raw_queues = []
 			short_names = {str(q).split(":")[-1].strip() for q in raw_queues if q}
+			wname = getattr(w, "name", None)
+			if not short_names and wname and str(wname) in worker_queue_fallback:
+				short_names.update(worker_queue_fallback[str(wname)])
+
+			# Skip expired/ghost Redis worker entries with unknown state and no active queue or PID
+			if state in ("", "?") and not short_names and not getattr(w, "pid", None):
+				continue
+
+			workers_online += 1
+			if state == "busy":
+				workers_busy += 1
+			else:
+				workers_idle += 1
+
 			queues_set.update(short_names)
 			if short_names & _STANDARD_FRAPPE_QUEUES:
 				standard_queue_workers += 1
@@ -1051,10 +1079,14 @@ def get_cloud_inbox_records(
 			ib.`punch_time`, ib.`status`, ib.`punch_log`, ib.`punch_outcome`,
 			ib.`employee_checkin`, ib.`received_at`, ib.`processed_at`,
 			ib.`retry_count`, ib.`next_retry_at`, ib.`last_error`,
-			bpl.`device_user_id`, bpl.`employee`, bpl.`status` AS punch_log_status
+			bpl.`device_user_id`, bpl.`employee`, bpl.`status` AS punch_log_status,
+			bpl.`punch_state_code`, bpl.`log_type` AS punch_log_type,
+			ec.`log_type` AS checkin_log_type
 		FROM `tabAttendance Sync Inbox` AS ib
 		LEFT JOIN `tabBiometric Punch Log` AS bpl
 		       ON bpl.`name` = ib.`punch_log`
+		LEFT JOIN `tabEmployee Checkin` AS ec
+		       ON ec.`name` = ib.`employee_checkin`
 		WHERE {where_sql}
 		ORDER BY ib.`punch_time` DESC, ib.`creation` DESC
 		LIMIT %s OFFSET %s
@@ -1065,6 +1097,7 @@ def get_cloud_inbox_records(
 
 	records = []
 	for r in rows:
+		eff_log_type = (r.get("checkin_log_type") or r.get("punch_log_type") or "").strip()
 		records.append(
 			{
 				"name": r["name"],
@@ -1075,6 +1108,8 @@ def get_cloud_inbox_records(
 				"device_serial_number": r.get("device_serial_number"),
 				"delivery_mode": r.get("delivery_mode"),
 				"punch_time": _format_site_dt(r.get("punch_time")),
+				"log_type": eff_log_type,
+				"punch_state_code": r.get("punch_state_code"),
 				"status": r.get("status"),
 				"punch_log": r.get("punch_log"),
 				"punch_log_status": r.get("punch_log_status"),
