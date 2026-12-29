@@ -538,60 +538,28 @@ def lookup_replacement_item(
     )
 
     if warehouse:
-        from erpnext.accounts.doctype.pos_invoice.pos_invoice import (
-            get_product_bundle_stock_availability,
-            get_stock_availability,
-        )
+        from erpnext.accounts.doctype.pos_invoice.pos_invoice import get_stock_availability
 
-        if frappe.db.exists("Product Bundle", item.name):
-            bundle_avail, bundle_is_stock, bundle_neg_allowed = (
-                get_product_bundle_stock_availability(item.name, warehouse, 1)
-            )
-            is_stock_item = int(bool(bundle_is_stock))
-            is_negative_stock_allowed = int(bool(bundle_neg_allowed))
-            if isinstance(bundle_avail, list) and not is_negative_stock_allowed:
-                short_items = [
-                    b for b in bundle_avail if float(b.get("available") or 0) < float(b.get("required") or 0)
-                ]
-                if short_items:
-                    details = ", ".join(
-                        f"{b.get('item_code')} (Available: {b.get('available')})"
-                        for b in short_items
-                    )
-                    return {
-                        "ok": False,
-                        "reason": "out_of_stock",
-                        "item_code": item.name,
-                        "item_name": item.item_name,
-                        "warehouse": warehouse,
-                        "available_qty": 0.0,
-                        "is_stock_item": 1,
-                        "is_negative_stock_allowed": 0,
-                        "message": _(
-                            "Bundle item '{0}' ({1}) has insufficient stock in warehouse '{2}': {3}."
-                        ).format(item.name, item.item_name, warehouse, details),
-                    }
-        else:
-            avail, stock_flag, neg_allowed = get_stock_availability(item.name, warehouse)
-            available_qty = float(avail or 0)
-            is_stock_item = int(bool(stock_flag))
-            is_negative_stock_allowed = int(bool(neg_allowed))
+        avail, stock_flag, neg_allowed = get_stock_availability(item.name, warehouse)
+        available_qty = float(avail or 0)
+        is_stock_item = int(bool(stock_flag))
+        is_negative_stock_allowed = int(bool(neg_allowed))
 
-            effective_available = available_qty + same_warehouse_return_offset
-            if is_stock_item and not is_negative_stock_allowed and effective_available <= 0:
-                return {
-                    "ok": False,
-                    "reason": "out_of_stock",
-                    "item_code": item.name,
-                    "item_name": item.item_name,
-                    "warehouse": warehouse,
-                    "available_qty": available_qty,
-                    "is_stock_item": 1,
-                    "is_negative_stock_allowed": 0,
-                    "message": _(
-                        "Item '{0}' ({1}) is out of stock (Available quantity: 0 in warehouse '{2}')."
-                    ).format(item.name, item.item_name, warehouse),
-                }
+        effective_available = available_qty + same_warehouse_return_offset
+        if is_stock_item and not is_negative_stock_allowed and effective_available <= 0:
+            return {
+                "ok": False,
+                "reason": "out_of_stock",
+                "item_code": item.name,
+                "item_name": item.item_name,
+                "warehouse": warehouse,
+                "available_qty": available_qty,
+                "is_stock_item": 1,
+                "is_negative_stock_allowed": 0,
+                "message": _(
+                    "Item '{0}' ({1}) is out of stock (Available quantity: 0 in warehouse '{2}')."
+                ).format(item.name, item.item_name, warehouse),
+            }
 
     return {
         "ok": True,
