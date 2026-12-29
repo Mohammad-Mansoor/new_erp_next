@@ -255,6 +255,36 @@ class TestPOSExchangeValidation(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			validate_new_items([{"item_code": "_TEST-VAL-OK", "qty": 0}])
 
+	def test_lookup_compatible_without_get_product_bundle_stock_availability(self):
+		"""Regression test for ERPNext 15.125.0 where get_product_bundle_stock_availability was removed."""
+		import erpnext.accounts.doctype.pos_invoice.pos_invoice as pos_invoice_mod
+
+		service_path = os.path.join(
+			frappe.get_app_path("jahan_kodak"),
+			"api",
+			"pos_exchange",
+			"service.py",
+		)
+		with open(service_path, encoding="utf-8") as f:
+			self.assertNotIn("get_product_bundle_stock_availability", f.read())
+
+		profile = self._make_pos_profile("_Test Exchange Profile v15_125")
+		self._make_item("_TEST-EXCH-V125", "Test Compat Item")
+
+		had_attr = hasattr(pos_invoice_mod, "get_product_bundle_stock_availability")
+		orig_attr = getattr(pos_invoice_mod, "get_product_bundle_stock_availability", None)
+		try:
+			if had_attr:
+				delattr(pos_invoice_mod, "get_product_bundle_stock_availability")
+			with patch.object(pos_invoice_mod, "get_stock_availability", return_value=(4.0, 1, 0)):
+				res = lookup_replacement_item("_TEST-EXCH-V125", pos_profile=profile.name)
+			self.assertTrue(res["ok"])
+			self.assertEqual(res["item_code"], "_TEST-EXCH-V125")
+			self.assertEqual(res["available_qty"], 4.0)
+		finally:
+			if had_attr:
+				setattr(pos_invoice_mod, "get_product_bundle_stock_availability", orig_attr)
+
 	def test_frontend_exchange_ui_zindex_scanning_and_error_feedback(self):
 		node_bin = shutil.which("node")
 		if not node_bin:
