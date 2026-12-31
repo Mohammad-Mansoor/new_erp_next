@@ -1,0 +1,131 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "security_section",
+  "session_timeout_minutes",
+  "max_failed_attempts",
+  "lockout_minutes",
+  "column_break_security",
+  "password_version",
+  "password_updated_on",
+  "password_updated_by",
+  "password_hash",
+  "backup_options_section",
+  "retention_count",
+  "min_free_space_mb",
+  "column_break_options",
+  "default_include_site_config"
+ ],
+ "fields": [
+  {
+   "fieldname": "security_section",
+   "fieldtype": "Section Break",
+   "label": "Vault Access Security"
+  },
+  {
+   "default": "30",
+   "description": "Minutes before an unlocked Backup Vault session automatically locks (5-120).",
+   "fieldname": "session_timeout_minutes",
+   "fieldtype": "Int",
+   "label": "Session Timeout (Minutes)"
+  },
+  {
+   "default": "5",
+   "description": "Maximum consecutive failed password attempts before temporary lockout (3-20).",
+   "fieldname": "max_failed_attempts",
+   "fieldtype": "Int",
+   "label": "Max Failed Attempts"
+  },
+  {
+   "default": "15",
+   "description": "Temporary lockout duration in minutes after exceeding max failed attempts (5-120).",
+   "fieldname": "lockout_minutes",
+   "fieldtype": "Int",
+   "label": "Lockout Duration (Minutes)"
+  },
+  {
+   "fieldname": "column_break_security",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Incremented on every password update to immediately revoke older vault sessions.",
+   "fieldname": "password_version",
+   "fieldtype": "Int",
+   "label": "Password Version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "password_updated_on",
+   "fieldtype": "Datetime",
+   "label": "Password Last Updated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "password_updated_by",
+   "fieldtype": "Data",
+   "label": "Password Last Updated By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "password_hash",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Password Hash",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "backup_options_section",
+   "fieldtype": "Section Break",
+   "label": "Complete Backup Packaging"
+  },
+  {
+   "default": "3",
+   "description": "Maximum number of single-file complete backup bundles kept on disk (1-10).",
+   "fieldname": "retention_count",
+   "fieldtype": "Int",
+   "label": "Stored Bundle Retention Count"
+  },
+  {
+   "default": "512",
+   "description": "Minimum extra free disk buffer in MB required above estimated backup size before running.",
+   "fieldname": "min_free_space_mb",
+   "fieldtype": "Int",
+   "label": "Minimum Free Disk Buffer (MB)"
+  },
+  {
+   "fieldname": "column_break_options",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Pre-check the option to include site_config_backup.json inside the complete backup archive.",
+   "fieldname": "default_include_site_config",
+   "fieldtype": "Check",
+   "label": "Include site_config_backup.json by Default"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-31 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Jahan Kodak",
+ "name": "Backup Vault Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
